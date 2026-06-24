@@ -1,0 +1,14 @@
+# Portainer Stack for the AMD Covered Call Optimizer.
+# Deploy via Portainer: Stacks -> Add stack -> Repository (point at this repo).
+# Portainer builds the image from the Dockerfile and runs it.
+#
+# Host port 8842 -> container port 80. Point your Synology reverse proxy
+# (coveredcalls.techsmart.synology.me) at http://localhost:8842.
+services:
+  coveredcalls:
+    build: .
+    image: coveredcalls:latest
+    container_name: coveredcalls
+    restart: unless-stopped
+    ports:
+      - "8842:80"
