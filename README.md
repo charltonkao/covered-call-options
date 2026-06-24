@@ -1,15 +1,24 @@
-# AMD Covered Call Optimizer
+# Covered Call Optimizer
 
-A single-page web app for modeling covered-call income on an AMD position. Pull
-the strike and expiration levers and premiums update from a **real option-chain
-snapshot** (CBOE delayed quotes, baked into the page). Includes a LEAPS-vs-rolling
-comparison, payoff chart, scenario table, and tax/assignment math.
+A single-page web app for modeling covered-call income. Pull the strike and
+expiration levers and premiums update from real option-chain data. Includes a
+LEAPS-vs-rolling comparison, payoff chart, scenario table, and tax/assignment math.
 
-The whole app is **one self-contained file** (`index.html`) — option data, CSS,
-and JS are all inline. No backend, no network calls, works offline.
+**Enter any ticker** in the top bar:
+- If it matches the **built-in snapshot** (AMD, embedded in `index.html`), it
+  loads instantly and works fully offline.
+- Otherwise the app **fetches a live chain** for that symbol. Because CBOE sends
+  no CORS headers, the browser can't call it directly — so the nginx container
+  proxies `GET /chain/<TICKER>.json` to CBOE server-side (same-origin). This is
+  why the deployed image bundles `default.conf`; opening `index.html` as a bare
+  file only gives you the embedded AMD snapshot.
 
-> The embedded chain is a frozen snapshot (see the date in the page banner). It
-> does not auto-update. To refresh, regenerate `index.html` and redeploy.
+`index.html` itself is one self-contained file (the AMD snapshot, CSS, and JS are
+all inline). The only thing the container adds is the `/chain/` proxy for live
+tickers.
+
+> The embedded AMD chain is a frozen snapshot (see the date in the page banner).
+> Live tickers are CBOE delayed quotes fetched on demand.
 
 ---
 
@@ -60,17 +69,31 @@ Visit **https://coveredcalls.techsmart.synology.me** — done.
 
 ---
 
-## Updating the market-data snapshot
-The option chain is embedded in `index.html`. To refresh it, regenerate the file
-(re-pull the CBOE chain and re-bake), commit, push, then in Portainer **Pull and
-redeploy** the stack (enable "Re-pull image" / rebuild). Everything else stays
-the same.
+## Redeploying after a code change
+This stack **builds an image** (`docker-compose.yml` uses `build: .`), so updates
+need a rebuild — not just an image re-pull:
+
+1. Merge changes to `main` on GitHub.
+2. Portainer → **Stacks → coveredcalls → Pull and redeploy** (a.k.a. "Update the
+   stack"). For a build-based stack this re-clones the repo and **rebuilds the
+   image** from the `Dockerfile`, picking up new `index.html` / `default.conf`.
+
+> If your stack was created from a **plain web-editor nginx compose** (just
+> `image: nginx:alpine`, no `build:`), the `/chain/` proxy won't exist and live
+> tickers will 404. Recreate it as a **Repository** stack pointing at this repo
+> (compose path `docker-compose.yml`) so the `Dockerfile` + `default.conf` are used.
+
+## Refreshing the embedded AMD snapshot
+The baked-in AMD chain is static. To refresh it, regenerate `index.html` (re-pull
+the CBOE chain and re-embed), commit, push, redeploy as above. Live tickers don't
+need this — they're always fetched fresh.
 
 ---
 
 ## Local test (optional)
 ```bash
-docker compose up --build -d   # http://localhost:8842
+docker compose up --build -d   # http://localhost:8842  (live tickers work via the proxy)
 docker compose down
 ```
-Or just open `index.html` directly in any browser.
+Opening `index.html` directly in a browser also works, but only the embedded AMD
+snapshot — live tickers need the container's `/chain/` proxy.
